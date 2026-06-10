@@ -1,5 +1,5 @@
 import { config, getModelOverride } from "./model-config.ts"
-import { isEnable1mContext } from "./plugin-config.ts"
+import { getDisable1mFor, isEnable1mContext } from "./plugin-config.ts"
 
 // Beta flags to try removing in order when "long context" errors occur
 export const LONG_CONTEXT_BETAS = config.longContextBetas
@@ -78,6 +78,22 @@ export function supports1mContext(modelId: string): boolean {
   return major > 4 || (major === 4 && effectiveMinor >= 6)
 }
 
+/**
+ * Whether the user has opted this model OUT of the 1M context beta via
+ * `disable1mFor` config or `ANTHROPIC_DISABLE_1M_FOR` env var.
+ *
+ * Use case: Claude Max covers Opus 1M but not Sonnet 1M (extra-usage
+ * required). Setting `disable1mFor: ["sonnet"]` prevents the plugin from
+ * sending `context-1m-2025-08-07` for Sonnet variants while keeping it
+ * for Opus. Fixes upstream issue #230.
+ */
+export function isModelDisabledFor1m(modelId: string): boolean {
+  const patterns = getDisable1mFor()
+  if (patterns.length === 0) return false
+  const lower = modelId.toLowerCase()
+  return patterns.some((pattern) => lower.includes(pattern))
+}
+
 export function getModelBetas(
   modelId: string,
   excluded?: Set<string>,
@@ -92,7 +108,16 @@ export function getModelBetas(
   //
   // Users who want 1M context should set ANTHROPIC_ENABLE_1M_CONTEXT=true
   // (requires a Claude Max subscription or a plan that covers extra usage).
-  if (isEnable1mContext() && supports1mContext(modelId)) {
+  //
+  // Claude Max covers Opus 1M but not Sonnet 1M (extra-usage gated). Use
+  // `disable1mFor: ["sonnet"]` in opencode.json or
+  // `ANTHROPIC_DISABLE_1M_FOR=sonnet` env var to skip the beta for Sonnet
+  // while keeping it active for Opus. Closes upstream issue #230.
+  if (
+    isEnable1mContext() &&
+    supports1mContext(modelId) &&
+    !isModelDisabledFor1m(modelId)
+  ) {
     betas.push(config.longContextBetas[0])
   }
 

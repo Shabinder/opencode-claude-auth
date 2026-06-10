@@ -1,11 +1,13 @@
 import assert from "node:assert/strict"
-import { describe, it } from "node:test"
+import { afterEach, beforeEach, describe, it } from "node:test"
 import {
   getModelBetas,
   isLongContextError,
+  isModelDisabledFor1m,
   supports1mContext,
 } from "./betas.ts"
 import { config, getModelOverride } from "./model-config.ts"
+import { applyOpencodeConfig, resetPluginSettings } from "./plugin-config.ts"
 
 describe("betas", () => {
   it("getModelBetas includes all baseBetas from config for sonnet 4.6", () => {
@@ -329,5 +331,139 @@ describe("betas", () => {
       delete process.env.ANTHROPIC_BETA_FLAGS
       delete process.env.ANTHROPIC_ENABLE_1M_CONTEXT
     }
+  })
+
+  describe("per-model 1M gating (disable1mFor)", () => {
+    let savedEnable: string | undefined
+    let savedDisable: string | undefined
+
+    beforeEach(() => {
+      savedEnable = process.env.ANTHROPIC_ENABLE_1M_CONTEXT
+      savedDisable = process.env.ANTHROPIC_DISABLE_1M_FOR
+      delete process.env.ANTHROPIC_ENABLE_1M_CONTEXT
+      delete process.env.ANTHROPIC_DISABLE_1M_FOR
+      resetPluginSettings()
+    })
+
+    afterEach(() => {
+      if (savedEnable !== undefined) {
+        process.env.ANTHROPIC_ENABLE_1M_CONTEXT = savedEnable
+      } else {
+        delete process.env.ANTHROPIC_ENABLE_1M_CONTEXT
+      }
+      if (savedDisable !== undefined) {
+        process.env.ANTHROPIC_DISABLE_1M_FOR = savedDisable
+      } else {
+        delete process.env.ANTHROPIC_DISABLE_1M_FOR
+      }
+      resetPluginSettings()
+    })
+
+    it("isModelDisabledFor1m returns false when no disable list", () => {
+      assert.equal(isModelDisabledFor1m("claude-sonnet-4-6"), false)
+      assert.equal(isModelDisabledFor1m("claude-opus-4-7"), false)
+    })
+
+    it("isModelDisabledFor1m matches via case-insensitive substring", () => {
+      applyOpencodeConfig({
+        agent: { build: { disable1mFor: ["Sonnet"] } },
+      })
+      assert.equal(isModelDisabledFor1m("claude-sonnet-4-6"), true)
+      assert.equal(isModelDisabledFor1m("claude-sonnet-4-5"), true)
+      assert.equal(isModelDisabledFor1m("claude-opus-4-7"), false)
+      assert.equal(isModelDisabledFor1m("claude-haiku-4-5"), false)
+    })
+
+    it("disable1mFor strips 1M beta for Sonnet, keeps for Opus", () => {
+      applyOpencodeConfig({
+        agent: {
+          build: { enable1mContext: true, disable1mFor: ["sonnet"] },
+        },
+      })
+
+      const sonnet = getModelBetas("claude-sonnet-4-6")
+      assert.ok(
+        !sonnet.includes("context-1m-2025-08-07"),
+        "sonnet 4.6 should NOT get 1M when disable1mFor=['sonnet']",
+      )
+
+      const opus = getModelBetas("claude-opus-4-7")
+      assert.ok(
+        opus.includes("context-1m-2025-08-07"),
+        "opus 4.7 should STILL get 1M when only sonnet is disabled",
+      )
+    })
+
+    it("ANTHROPIC_DISABLE_1M_FOR env var overrides config", () => {
+      applyOpencodeConfig({
+        agent: {
+          build: { enable1mContext: true, disable1mFor: ["haiku"] },
+        },
+      })
+      process.env.ANTHROPIC_DISABLE_1M_FOR = "sonnet"
+
+      const sonnet = getModelBetas("claude-sonnet-4-6")
+      assert.ok(
+        !sonnet.includes("context-1m-2025-08-07"),
+        "env var should disable sonnet 1M (overriding config that disabled haiku)",
+      )
+
+      const opus = getModelBetas("claude-opus-4-7")
+      assert.ok(
+        opus.includes("context-1m-2025-08-07"),
+        "opus should keep 1M",
+      )
+    })
+
+    it("disable1mFor accepts multiple model substrings", () => {
+      applyOpencodeConfig({
+        agent: {
+          build: {
+            enable1mContext: true,
+            disable1mFor: ["sonnet", "haiku"],
+          },
+        },
+      })
+
+      assert.ok(
+        !getModelBetas("claude-sonnet-4-6").includes("context-1m-2025-08-07"),
+      )
+      assert.ok(
+        !getModelBetas("claude-haiku-4-5").includes("context-1m-2025-08-07"),
+      )
+      assert.ok(
+        getModelBetas("claude-opus-4-7").includes("context-1m-2025-08-07"),
+      )
+    })
+
+    it("disable1mFor has no effect when enable1mContext is false", () => {
+      applyOpencodeConfig({
+        agent: {
+          build: { enable1mContext: false, disable1mFor: ["sonnet"] },
+        },
+      })
+
+      const opus = getModelBetas("claude-opus-4-7")
+      assert.ok(
+        !opus.includes("context-1m-2025-08-07"),
+        "1M should NOT be added when enable1mContext=false even for Opus",
+      )
+    })
+
+    it("disable1mFor with exact model id substring", () => {
+      applyOpencodeConfig({
+        agent: {
+          build: {
+            enable1mContext: true,
+            disable1mFor: ["claude-sonnet-4-6"],
+          },
+        },
+      })
+
+      assert.ok(
+        !getModelBetas("claude-sonnet-4-6").includes("context-1m-2025-08-07"),
+        "exact sonnet-4-6 should be disabled",
+      )
+    })
   })
 })
