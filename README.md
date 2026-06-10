@@ -55,25 +55,38 @@ Just run OpenCode. The plugin handles auth automatically — it reads your Claud
 
 ## Supported models
 
-15 supported models. Run `pnpm run test:models` to verify against your account.
+Plugin auth is model-agnostic; the table below lists the model IDs the
+plugin's beta/1M logic explicitly recognizes. Run `pnpm run test:models`
+to verify against your account.
 
-| Model                      |
-| -------------------------- |
-| claude-haiku-4-5           |
-| claude-haiku-4-5-20251001  |
-| claude-opus-4-0            |
-| claude-opus-4-1            |
-| claude-opus-4-1-20250805   |
-| claude-opus-4-20250514     |
-| claude-opus-4-5            |
-| claude-opus-4-5-20251101   |
-| claude-opus-4-6            |
-| claude-opus-4-7            |
-| claude-sonnet-4-0          |
-| claude-sonnet-4-20250514   |
-| claude-sonnet-4-5          |
-| claude-sonnet-4-5-20250929 |
-| claude-sonnet-4-6          |
+| Model                      | 1M context via `enable1mContext` |
+| -------------------------- | -------------------------------- |
+| claude-haiku-4-5           | no (200k)                        |
+| claude-haiku-4-5-20251001  | no (200k)                        |
+| claude-opus-4-0            | no (200k)                        |
+| claude-opus-4-1            | no (200k)                        |
+| claude-opus-4-1-20250805   | no (200k)                        |
+| claude-opus-4-20250514     | no (200k)                        |
+| claude-opus-4-5            | no (200k)                        |
+| claude-opus-4-5-20251101   | no (200k)                        |
+| claude-opus-4-6            | yes                              |
+| claude-opus-4-7            | yes                              |
+| claude-opus-4-8            | yes (opt-in via beta)            |
+| claude-sonnet-4-0          | no (200k)                        |
+| claude-sonnet-4-20250514   | no (200k)                        |
+| claude-sonnet-4-5          | no (200k)                        |
+| claude-sonnet-4-5-20250929 | no (200k)                        |
+| claude-sonnet-4-6          | yes                              |
+| claude-fable-5             | yes                              |
+| claude-mythos-5            | yes (Glasswing access required)  |
+| claude-mythos-preview      | yes (Glasswing access required)  |
+
+Note on Opus 4.8 / Fable 5 / Mythos 5: Anthropic's docs describe 1M as
+the "default" context window for these models on the direct Claude API
+(priority tier). On the OAuth subscription path this plugin uses, the
+`context-1m-2025-08-07` beta header is still what flips the request
+into the 1M variant, so the plugin sends it whenever `enable1mContext`
+is true. Per-model opt-out via `disable1mFor` continues to apply.
 
 ## Credential sources
 

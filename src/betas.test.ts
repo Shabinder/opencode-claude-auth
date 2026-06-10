@@ -167,6 +167,24 @@ describe("betas", () => {
         opus47.includes("context-1m-2025-08-07"),
         "opus 4.7 should get 1M beta when opted in",
       )
+
+      const opus48 = getModelBetas("claude-opus-4-8")
+      assert.ok(
+        opus48.includes("context-1m-2025-08-07"),
+        "opus 4.8 should get 1M beta when opted in",
+      )
+
+      const fable = getModelBetas("claude-fable-5")
+      assert.ok(
+        fable.includes("context-1m-2025-08-07"),
+        "fable 5 should get 1M beta when opted in",
+      )
+
+      const mythos = getModelBetas("claude-mythos-5")
+      assert.ok(
+        mythos.includes("context-1m-2025-08-07"),
+        "mythos 5 should get 1M beta when opted in",
+      )
     } finally {
       delete process.env.ANTHROPIC_ENABLE_1M_CONTEXT
     }
@@ -201,6 +219,13 @@ describe("betas", () => {
     assert.ok(supports1mContext("claude-sonnet-4-6"), "sonnet 4.6 supports 1M")
     assert.ok(supports1mContext("claude-opus-4-6"), "opus 4.6 supports 1M")
     assert.ok(supports1mContext("claude-opus-4-7"), "opus 4.7 supports 1M")
+    assert.ok(supports1mContext("claude-opus-4-8"), "opus 4.8 supports 1M")
+    assert.ok(supports1mContext("claude-fable-5"), "fable 5 supports 1M")
+    assert.ok(supports1mContext("claude-mythos-5"), "mythos 5 supports 1M")
+    assert.ok(
+      supports1mContext("claude-mythos-preview"),
+      "mythos preview supports 1M",
+    )
     assert.ok(
       !supports1mContext("claude-sonnet-4-5-20250514"),
       "sonnet 4.5 does not support 1M",
@@ -374,7 +399,7 @@ describe("betas", () => {
       assert.equal(isModelDisabledFor1m("claude-haiku-4-5"), false)
     })
 
-    it("disable1mFor strips 1M beta for Sonnet, keeps for Opus", () => {
+    it("disable1mFor strips 1M beta for Sonnet, keeps for Opus 4.7 + 4.8 + Fable", () => {
       applyOpencodeConfig({
         agent: {
           build: { enable1mContext: true, disable1mFor: ["sonnet"] },
@@ -387,10 +412,43 @@ describe("betas", () => {
         "sonnet 4.6 should NOT get 1M when disable1mFor=['sonnet']",
       )
 
-      const opus = getModelBetas("claude-opus-4-7")
+      const opus47 = getModelBetas("claude-opus-4-7")
       assert.ok(
-        opus.includes("context-1m-2025-08-07"),
+        opus47.includes("context-1m-2025-08-07"),
         "opus 4.7 should STILL get 1M when only sonnet is disabled",
+      )
+
+      const opus48 = getModelBetas("claude-opus-4-8")
+      assert.ok(
+        opus48.includes("context-1m-2025-08-07"),
+        "opus 4.8 should STILL get 1M when only sonnet is disabled",
+      )
+
+      const fable = getModelBetas("claude-fable-5")
+      assert.ok(
+        fable.includes("context-1m-2025-08-07"),
+        "fable 5 should STILL get 1M when only sonnet is disabled",
+      )
+    })
+
+    it("disable1mFor: ['fable'] strips beta for Fable while keeping Opus", () => {
+      applyOpencodeConfig({
+        agent: {
+          build: { enable1mContext: true, disable1mFor: ["fable"] },
+        },
+      })
+
+      assert.ok(
+        !getModelBetas("claude-fable-5").includes("context-1m-2025-08-07"),
+        "fable 5 should NOT get 1M when disable1mFor=['fable']",
+      )
+      assert.ok(
+        getModelBetas("claude-opus-4-8").includes("context-1m-2025-08-07"),
+        "opus 4.8 should keep 1M",
+      )
+      assert.ok(
+        getModelBetas("claude-mythos-5").includes("context-1m-2025-08-07"),
+        "mythos 5 should keep 1M (substring 'fable' does not match 'mythos')",
       )
     })
 

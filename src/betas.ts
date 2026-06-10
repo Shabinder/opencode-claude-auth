@@ -68,6 +68,12 @@ export function getNextBetaToExclude(modelId: string): string | null {
 
 export function supports1mContext(modelId: string): boolean {
   const lower = modelId.toLowerCase()
+  // Mythos-class models (Fable 5, Mythos 5, Mythos Preview) all support
+  // 1M context. On OAuth/subscription auth (this plugin's path), the
+  // `context-1m-2025-08-07` beta header is what enables the 1M variant —
+  // even on models that document "1M default" for direct API priority
+  // tier. So we still want to send the beta when enable1mContext is on.
+  if (lower.includes("fable") || lower.includes("mythos")) return true
   if (!lower.includes("opus") && !lower.includes("sonnet")) return false
   const versionMatch = lower.match(/(opus|sonnet)-(\d+)-(\d+)/)
   if (!versionMatch) return false
@@ -109,10 +115,11 @@ export function getModelBetas(
   // Users who want 1M context should set ANTHROPIC_ENABLE_1M_CONTEXT=true
   // (requires a Claude Max subscription or a plan that covers extra usage).
   //
-  // Claude Max covers Opus 1M but not Sonnet 1M (extra-usage gated). Use
-  // `disable1mFor: ["sonnet"]` in opencode.json or
-  // `ANTHROPIC_DISABLE_1M_FOR=sonnet` env var to skip the beta for Sonnet
-  // while keeping it active for Opus. Closes upstream issue #230.
+  // Claude Max covers Opus 1M (4.7, 4.8) and Fable/Mythos 1M but NOT
+  // Sonnet 1M (extra-usage gated). Use `disable1mFor: ["sonnet"]` in
+  // opencode.json or `ANTHROPIC_DISABLE_1M_FOR=sonnet` env var to skip
+  // the beta for Sonnet while keeping it active for Opus / Fable.
+  // Closes upstream issue #230.
   if (
     isEnable1mContext() &&
     supports1mContext(modelId) &&
